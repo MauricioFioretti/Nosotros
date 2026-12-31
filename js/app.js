@@ -1,4 +1,4 @@
-import { pedir, sesion, Aviso, SinSesion } from './api.js';
+import { pedir, sesion, irAGoogle, volverDeGoogle, Aviso, SinSesion } from './api.js';
 import { leerNotas, nuevaNota, guardarNota, borrarNota } from './privado.js';
 import * as avisos from './avisos.js';
 import { ANIMOS, FRANJAS, lugares, nombreDia, fechaCorta, turno, diaMas, diaDe, terminoTurno, mayus } from './textos.js';
@@ -21,7 +21,7 @@ const suNombre = () => esc(D.nombres[otro() - 1]);
 const ahora = () => Date.now();
 
 function recibir(r) {
-  D = { yo: r.yo, nombres: r.nombres, vapid: r.vapid, sinClave: r.sinClave, estado: r.estado };
+  D = { yo: r.yo, nombres: r.nombres, vapid: r.vapid, estado: r.estado };
   localStorage.setItem('nosotros.ultimo', JSON.stringify(D));
 }
 
@@ -39,7 +39,7 @@ async function actualizar(callado = true) {
 }
 
 function fallo(e, callado) {
-  if (e instanceof SinSesion) { sesion.borrar(); D = null; hoja.close(); dibujar(); decir('Volvé a entrar con tu clave.'); return; }
+  if (e instanceof SinSesion) { sesion.borrar(); D = null; hoja.close(); dibujar(); decir('Volvé a entrar con Google.'); return; }
   if (!(e instanceof Aviso)) console.error(e);
   if (!D) { pantalla.innerHTML = `<section class="vacia"><p>${esc(e.message)}</p><button class="principal" data-hacer="reintentar">Probar de nuevo</button></section>`; return; }
   if (!callado) decir(e.message);
@@ -206,37 +206,25 @@ function acuerdos() {
 let sinIcono = false;
 function entrada() {
   if (avisos.esIphone && !avisos.instalada && !sinIcono) return `<section class="entrada"><img src="./img/icono-192.png" alt="" width="88" height="88"><h1>Primero, ponela en tu inicio</h1><p>En iPhone, los avisos llegan solo si la página está en la pantalla de inicio.</p>${pasosIphone}<button class="texto" data-hacer="sinIcono">Entrar igual, sin avisos</button></section>`;
-  const nueva = localStorage.getItem('nosotros.conClave') ? modo === 'invitacion' : modo !== 'clave';
   return `<section class="entrada"><img src="./img/icono-192.png" alt="" width="88" height="88"><h1>Nosotros</h1><p>Un lugar tranquilo para ponerse de acuerdo y hablar en persona.</p>
-    ${nueva ? `<form data-form="estrenar"><label for="codigo">Tu invitación</label><input id="codigo" name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="14" placeholder="XXXXX-XXXXX" required>${clavesNuevas}<p class="error" role="alert"></p><button class="principal">Crear mi clave y entrar</button></form><button class="texto" data-modo="clave">Ya tengo mi clave</button>`
-    : `<form data-form="entrar"><label for="nombre">Tu nombre</label><input id="nombre" name="nombre" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="40" required>${campoClave('clave', 'Tu clave', 'current-password')}<p class="error" role="alert"></p><button class="principal">Entrar</button></form><button class="texto" data-modo="invitacion">Tengo una invitación</button>`}</section>`;
+    <button class="google" data-hacer="google"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continuar con Google</button>
+    <p class="error" role="alert">${esc(errorEntrada)}</p><p class="chico">Se hace una sola vez en cada celular. Google solo nos dice cuál es tu mail.</p></section>`;
 }
-let modo = '';
-const campoClave = (n, texto, tipo) => `<label for="${n}">${texto}</label><input id="${n}" name="${n}" type="password" autocomplete="${tipo}" autocapitalize="none" spellcheck="false" minlength="${tipo === 'new-password' ? 8 : 1}" maxlength="100" required>`;
-const clavesNuevas = `${campoClave('clave', 'Creá tu clave', 'new-password')}${campoClave('repetida', 'Repetila', 'new-password')}<p class="chico">Mínimo 8 letras o números. Solo la sabés vos: no se la pases a nadie.</p>`;
-
-// Para quien entró antes de que existieran las claves
-function crearClave() {
-  return `<section class="entrada"><img src="./img/icono-192.png" alt="" width="88" height="88"><h1>Creá tu clave</h1><p>Desde ahora cada uno entra con su propia clave.</p><form data-form="crearClave">${clavesNuevas}<p class="error" role="alert"></p><button class="principal">Guardar mi clave</button></form></section>`;
-}
-function claveNueva(d, f) {
-  if (d.get('clave') === d.get('repetida')) return true;
-  $('.error', f.closest('dialog') || f).textContent = 'Las dos claves no son iguales.'; return false;
-}
+let errorEntrada = '', volviendo = false;
 
 /* ---------- Dibujar ---------- */
 
 function dibujar(deFondo) {
-  const adentro = !!(sesion.token && D && !D.sinClave);
+  const adentro = !!(sesion.token && D);
   // No tocar la pantalla si se está escribiendo
   if (deFondo && pantalla.contains(document.activeElement) && /TEXTAREA|INPUT/.test(document.activeElement.tagName)) return;
   pestanas.hidden = !adentro;
   document.body.classList.toggle('noche', adentro && seccion === 'privado');
   $('meta[name=theme-color]').content = adentro && seccion === 'privado' ? '#1c2138' : '#e9eef3';
   for (const b of pestanas.children) b.toggleAttribute('aria-current', b.dataset.ir === seccion);
-  if (!sesion.token) pantalla.innerHTML = entrada();
+  if (volviendo) pantalla.innerHTML = '<p class="vacia" role="status">Entrando…</p>';
+  else if (!sesion.token) pantalla.innerHTML = entrada();
   else if (!D) pantalla.innerHTML = '<p class="vacia" role="status">Abriendo…</p>';
-  else if (D.sinClave) pantalla.innerHTML = crearClave();
   else pantalla.innerHTML = { hoy, privado, semana, acuerdos }[seccion]();
 }
 
@@ -303,41 +291,18 @@ const hacer = {
     abrirHoja('Quién ve cada cosa', `<dl><dt>Solo para mí</dt><dd>Solo vos. No sale de este celular, ni siquiera a internet.</dd>
       <dt>Lo que mandás, la semana y los acuerdos</dt><dd>Lo ven los dos. Se guarda en una planilla de Google privada, de quien armó la página.</dd>
       <dt>Cuándo y dónde podés</dt><dd>${suNombre()} ve que marcaste, pero no qué, hasta que marque lo suyo.</dd>
-      <dt>Tu clave</dt><dd>Nadie la puede leer, ni en la planilla. Si aparece una sesión cerrada que no cerraste vos, cambiala.</dd>
+      <dt>Quién entra</dt><dd>Solo ustedes dos, cada uno con su cuenta de Google.</dd>
       <dt>Los avisos</dt><dd>Dicen siempre lo mismo: "Tenés una novedad".</dd>
       <dt>Lo que nadie ve</dt><dd>Si leíste algo, cuándo entraste o cuánto tardaste en contestar. Eso no se guarda ni se muestra.</dd></dl>
       <div class="fila">${conAvisos ? '<button data-hacer="probar">Mandarme un aviso de prueba</button>' : ''}<button class="principal" data-hacer="cerrar">Entendido</button></div>
-      <div class="fila"><button class="texto" data-hacer="cambiarClave">Cambiar mi clave</button><button class="texto" data-hacer="salir">Salir de este celular</button></div>`);
+      <div class="fila"><button class="texto" data-hacer="cerrarOtras">Cerrar en mis otros celulares</button><button class="texto" data-hacer="salir">Salir de este celular</button></div>`);
   },
-  cambiarClave() { abrirHoja('Cambiar mi clave', `<p>Se cierra la página en cualquier otro celular donde hayas entrado.</p><form data-form="cambiarClave">${campoClave('actual', 'Clave actual', 'current-password')}${clavesNuevas}<div class="fila"><button class="principal">Cambiar</button>${cerrar}</div></form>`); },
-  salir() { abrirHoja('¿Salir?', `<p>Dejan de llegarte avisos y para volver vas a necesitar tu clave. Tus notas privadas quedan guardadas en este celular.</p><div class="fila"><button class="principal" id="si">Salir</button><button data-hacer="cerrar">Quedarme</button></div>`); $('#si').onclick = async (e) => { e.currentTarget.setAttribute('aria-busy', 'true'); try { await pedir('salir'); } catch (x) { if (x instanceof Aviso) return enHoja(x.message); } sesion.borrar(); D = null; conAvisos = false; seccion = 'hoy'; hoja.close(); dibujar(); }; },
+  google(b) { b.setAttribute('aria-busy', 'true'); irAGoogle(); },
+  cerrarOtras() { abrirHoja('¿Cerrar en tus otros celulares?', `<p>Sirve si perdiste o cambiaste el celular. En este seguís adentro.</p><div class="fila"><button class="principal" id="si">Cerrar</button>${cerrar}</div>`); $('#si').onclick = async (e) => { const b = e.currentTarget; b.setAttribute('aria-busy', 'true'); try { await pedir('cerrarOtras'); hoja.close(); decir('Listo. Solo queda abierto acá.'); } catch (x) { if (x instanceof SinSesion) return fallo(x); enHoja(x.message); b.removeAttribute('aria-busy'); } }; },
+  salir() { abrirHoja('¿Salir?', `<p>Dejan de llegarte avisos y para volver entrás otra vez con Google. Tus notas privadas quedan guardadas en este celular.</p><div class="fila"><button class="principal" id="si">Salir</button><button data-hacer="cerrar">Quedarme</button></div>`); $('#si').onclick = async (e) => { e.currentTarget.setAttribute('aria-busy', 'true'); try { await pedir('salir'); } catch (x) { if (x instanceof Aviso) return enHoja(x.message); } sesion.borrar(); D = null; conAvisos = false; seccion = 'hoy'; hoja.close(); dibujar(); }; },
 };
 
-async function abrirSesion(accion, datos, f, b) {
-  b.setAttribute('aria-busy', 'true'); $('.error', f).textContent = '';
-  try {
-    const r = await pedir(accion, {}, datos);
-    sesion.guardar(r.token); localStorage.setItem('nosotros.conClave', '1'); modo = '';
-    dibujar(); await actualizar(false);
-    conAvisos = await avisos.activados(); if (conAvisos) avisos.renovar(); if (D) dibujar();
-  } catch (e) { $('.error', f).textContent = e.message; b.removeAttribute('aria-busy'); }
-}
-
 const formularios = {
-  entrar: (d, f, b) => abrirSesion('entrar', { nombre: d.get('nombre'), clave: d.get('clave') }, f, b),
-  estrenar: (d, f, b) => claveNueva(d, f) && abrirSesion('estrenar', { codigo: d.get('codigo'), clave: d.get('clave') }, f, b),
-  async crearClave(d, f, b) {
-    if (!claveNueva(d, f)) return;
-    b.setAttribute('aria-busy', 'true');
-    try { await pedir('crearClave', { clave: d.get('clave') }); localStorage.setItem('nosotros.conClave', '1'); D.sinClave = false; localStorage.setItem('nosotros.ultimo', JSON.stringify(D)); envios++; dibujar(); decir('Clave guardada.'); }
-    catch (e) { if (e instanceof SinSesion) return fallo(e); $('.error', f).textContent = e.message; b.removeAttribute('aria-busy'); }
-  },
-  async cambiarClave(d, f, b) {
-    if (!claveNueva(d, f)) return;
-    b.setAttribute('aria-busy', 'true');
-    try { await pedir('cambiarClave', { actual: d.get('actual'), clave: d.get('clave') }); hoja.close(); decir('Clave cambiada.'); }
-    catch (e) { if (e instanceof SinSesion) return fallo(e); enHoja(e.message); b.removeAttribute('aria-busy'); }
-  },
   plan: (d, f, b) => mandar('plan', { turno: d.get('turno'), lugar: d.get('lugar') }, 'Quedó confirmado.', b),
   opciones: (d, f, b) => mandar('opciones', { turnos: d.getAll('turno'), lugares: d.getAll('lugar') }, 'Listo.', b),
   extender: (d, f, b) => mandar('extender', { turno: d.get('turno'), lugar: d.get('lugar') }, 'Listo, un día más.', b),
@@ -353,7 +318,6 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (e.target === hoja) return hoja.close(); if (!b) return;
   const d = b.dataset;
   if (d.ir) ir(d.ir);
-  else if (d.modo) { modo = d.modo; dibujar(); }
   else if (d.hacer) hacer[d.hacer](b);
   else if (d.animo) confirmar(`<p class="cita">${ANIMOS[d.animo].dice}</p>`, 'animo', { tipo: d.animo }, 'Mandado.');
   else if (d.dias) confirmar(`<p class="cita">Necesito un tiempo. Hablamos ${nombreDia(diaMas(ahora(), +d.dias), ahora())}.</p>`, 'pausa', { dias: +d.dias }, 'Mandado. Tomate tu tiempo.');
@@ -375,6 +339,10 @@ setInterval(() => { if (!document.hidden) actualizar(); }, 60000);
 /* ---------- Arranque ---------- */
 
 if (sesion.token) { try { D = JSON.parse(localStorage.getItem('nosotros.ultimo')); } catch { D = null; } }
+volviendo = !sesion.token && location.hash.includes('state=');
 dibujar();
-actualizar();
-avisos.registrar(() => actualizar()).then(avisos.activados).then((si) => { conAvisos = si; if (D) dibujar(true); if (si && sesion.token) avisos.renovar(); });
+const entro = volverDeGoogle().catch((e) => { if (!sesion.token) errorEntrada = e instanceof Aviso ? e.message : 'Algo falló. Probá de nuevo.'; })
+  .then(() => { volviendo = false; dibujar(true); if (sesion.token) navigator.storage?.persist?.().catch(() => {}); return actualizar(false); });
+// Si al volver atrás el celular muestra la página como estaba, que el botón no quede trabado
+addEventListener('pageshow', (e) => { if (e.persisted) dibujar(true); });
+avisos.registrar(() => actualizar()).then(() => entro).then(avisos.activados).then((si) => { conAvisos = si; if (D) dibujar(true); if (si && sesion.token) avisos.renovar(); });

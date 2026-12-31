@@ -96,7 +96,7 @@ footer { text-align: center; }
 .entrada form { width: min(100%, 20rem); text-align: left; }
 .entrada .pasos { text-align: left; }
 .entrada .texto { justify-self: center; }
-#codigo { text-align: center; letter-spacing: .12em; text-transform: uppercase; font-size: 1.25rem; }
+.google { display: inline-flex; align-items: center; justify-content: center; gap: .75rem; width: min(100%, 20rem); min-height: 3.25rem; background: #fff; color: #1f1f1f; font-weight: 600; }
 .vacia { min-height: 60dvh; display: grid; place-content: center; gap: 1rem; text-align: center; color: var(--suave); }
 
 #pestanas { position: fixed; inset: auto 0 0; display: flex; justify-content: center; gap: .2rem; padding: .4rem .5rem calc(.4rem + env(safe-area-inset-bottom)); background: var(--papel); border-top: 1px solid var(--linea); }
